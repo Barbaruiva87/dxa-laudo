@@ -52,6 +52,7 @@ const els = {
   activeScoreBadge: document.getElementById('activeScoreBadge'),
   chkIncludeHeader: document.getElementById('chkIncludeHeader'),
   chkIncludeFrax: document.getElementById('chkIncludeFrax'),
+  chkIncludeGarvan: document.getElementById('chkIncludeGarvan'),
   customNotesInput: document.getElementById('customNotesInput'),
   btnCopyReport: document.getElementById('btnCopyReport'),
   btnDownloadRtf: document.getElementById('btnDownloadRtf'),
@@ -415,6 +416,11 @@ function init() {
     renderAll({ rebuildReview: false });
   });
 
+  els.chkIncludeGarvan.addEventListener('change', () => {
+    state.reportOptions.includeGarvan = els.chkIncludeGarvan.checked;
+    renderAll({ rebuildReview: false });
+  });
+
   els.customNotesInput.addEventListener('input', () => {
     state.reportOptions.customNotes = els.customNotesInput.value;
     renderAll({ rebuildReview: false });
@@ -426,6 +432,7 @@ function init() {
     els.customNotesInput.value = '';
     els.chkIncludeHeader.checked = true;
     els.chkIncludeFrax.checked = false;
+    els.chkIncludeGarvan.checked = false;
     renderQueue();
     renderAll({ rebuildReview: true });
   });
