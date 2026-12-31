@@ -244,10 +244,29 @@ export function evaluateBodyComp(state) {
     else bmiClass = 'com obesidade grau III';
   }
 
-  const almi = bc.almKg !== null && hM ? bc.almKg / (hM * hM) : null;
-  const fmi = bc.fatTotalKg !== null && hM ? bc.fatTotalKg / (hM * hM) : null;
+  let almKg = bc.almKg;
+  if ((almKg === null || almKg === undefined) && bc.almiDirect !== null && hM) {
+    almKg = Number((bc.almiDirect * hM * hM).toFixed(2));
+  }
+
+  const almi =
+    bc.almiDirect !== null && bc.almiDirect !== undefined
+      ? bc.almiDirect
+      : almKg !== null && hM
+      ? almKg / (hM * hM)
+      : null;
+
+  const fmi =
+    bc.fmiDirect !== null && bc.fmiDirect !== undefined
+      ? bc.fmiDirect
+      : bc.fatTotalKg !== null && hM
+      ? bc.fatTotalKg / (hM * hM)
+      : null;
+
   const agRatio =
-    bc.androidFatPercent !== null && bc.gynoidFatPercent > 0
+    bc.agRatioDirect !== null && bc.agRatioDirect !== undefined
+      ? bc.agRatioDirect
+      : bc.androidFatPercent !== null && bc.gynoidFatPercent > 0
       ? bc.androidFatPercent / bc.gynoidFatPercent
       : null;
 
@@ -266,18 +285,99 @@ export function evaluateBodyComp(state) {
       ? 'com predomínio ginóide (relação A/G < 1,0)'
       : 'com predomínio andróide (relação A/G ≥ 1,0)';
 
+  const vatArea = bc.vatAreaCm2;
+  const vatStatus =
+    vatArea === null || vatArea === undefined
+      ? ''
+      : vatArea >= 100
+      ? 'elevado (≥ 100 cm², associado a maior risco cardiometabólico)'
+      : 'dentro do esperado (< 100 cm²)';
+
+  const rmrAuto =
+    (bc.rmrKcal === null || bc.rmrKcal === undefined) && bc.leanTotalKg
+      ? Math.round(500 + 22 * bc.leanTotalKg)
+      : null;
+  const rmrEffective = bc.rmrKcal ?? rmrAuto;
+
   return {
     weight,
     heightCm,
     bmi,
     bmiClass,
+    almKg,
     almi,
     almiCutoff,
     almiStatus,
     fmi,
     agRatio,
     agStatus,
+    vatArea,
+    vatStatus,
+    rmrEffective,
+    rmrIsAuto: bc.rmrKcal === null && rmrAuto !== null,
   };
+}
+
+export function evaluateBodyCompAlerts(state, bodyComp) {
+  const alerts = [];
+  const limbs = state.bodyComp?.limbs || {};
+
+  // 1. Assimetria acentuada de DMO entre membros (possível prótese / artefato metálico)
+  const checkLimbPair = (a, b, labelA, labelB, regionName) => {
+    if (a?.bmd && b?.bmd && a.bmd > 0 && b.bmd > 0) {
+      const ratio = Math.max(a.bmd, b.bmd) / Math.min(a.bmd, b.bmd);
+      if (ratio > 1.3) {
+        const highSide = a.bmd > b.bmd ? labelA : labelB;
+        const highVal = Math.max(a.bmd, b.bmd);
+        const lowVal = Math.min(a.bmd, b.bmd);
+        const highBmc = a.bmd > b.bmd ? a.bmc : b.bmc;
+        const lowBmc = a.bmd > b.bmd ? b.bmc : a.bmc;
+        alerts.push({
+          id: `bodycomp_prosthesis_${regionName}`,
+          category: 'bodycomp',
+          severity: 'warning',
+          title: `Assimetria importante / possível prótese ou artefato metálico (${highSide})`,
+          message: `Diferença acentuada de DMO entre os membros (${highSide}: ${highVal.toFixed(3)} vs contralateral: ${lowVal.toFixed(3)} g/cm²${
+            highBmc && lowBmc ? `; CMO ${highBmc.toFixed(1)} vs ${lowBmc.toFixed(1)} g` : ''
+          }). Prótese ortopédica ou material metálico eleva artificialmente a DMO/CMO corporal total.`,
+          reportNote: `Nota técnica: assimetria densitométrica acentuada em ${highSide.toLowerCase()} (compatível com material metálico / prótese articular), elevando artificialmente a DMO e o CMO do compartimento ósseo total.`,
+        });
+      }
+    }
+  };
+
+  checkLimbPair(limbs.leftLeg, limbs.rightLeg, 'Perna Esquerda', 'Perna Direita', 'legs');
+  checkLimbPair(limbs.leftArm, limbs.rightArm, 'Braço Esquerdo', 'Braço Direito', 'arms');
+
+  // 2. Gordura visceral (TAV/VAT) elevada
+  if (bodyComp.vatArea !== null && bodyComp.vatArea !== undefined && bodyComp.vatArea >= 100) {
+    alerts.push({
+      id: 'bodycomp_high_vat',
+      category: 'bodycomp',
+      severity: 'warning',
+      title: `Tecido Adiposo Visceral (TAV/VAT) elevado: ${bodyComp.vatArea} cm²`,
+      message:
+        'Área estimada de TAV ≥ 100 cm² (referência Hologic/ISCD), associada a maior risco cardiometabólico e resistência insulínica.',
+      reportNote: `Área estimada de tecido adiposo visceral (TAV) elevada (${bodyComp.vatArea} cm²; referência < 100 cm²), associada a maior risco cardiometabólico.`,
+    });
+  }
+
+  // 3. Baixa massa magra apendicular (sarcopenia / obesidade sarcopênica)
+  if (bodyComp.almi !== null && bodyComp.almi < bodyComp.almiCutoff) {
+    const isObese = bodyComp.bmi !== null && bodyComp.bmi >= 30;
+    alerts.push({
+      id: 'bodycomp_low_almi',
+      category: 'bodycomp',
+      severity: 'warning',
+      title: isObese
+        ? 'Alerta de possível obesidade sarcopênica (ALMI reduzido + IMC ≥ 30)'
+        : 'Índice de massa magra apendicular (ALMI) abaixo do esperado',
+      message: `ALMI de ${bodyComp.almi.toFixed(2)} kg/m² (abaixo do ponto de corte ${bodyComp.almiCutoff.toFixed(2)} kg/m²). Pelas diretrizes ISCD/EWGSOP, correlacionar com força muscular (preensão palmar) e desempenho físico.`,
+      reportNote: null,
+    });
+  }
+
+  return alerts;
 }
 
 export function evaluateClinicalRules(state, diagnosis, scoreResolution) {
