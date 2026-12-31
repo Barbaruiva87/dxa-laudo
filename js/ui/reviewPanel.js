@@ -459,6 +459,27 @@ export function renderReviewPanel({ container, state, derived, onMutate }) {
             <span>Colo Fêmur DMO: <strong>${esc(frax.fields.neckBmd)}</strong></span>
             <span>T-score Colo: <strong>${esc(frax.fields.neckT)}</strong></span>
           </div>
+          <div class="form-grid-2" style="margin-top:8px;">
+            <label class="field">FRAX 10 anos — Fratura Maior (%)
+              <input type="number" step="0.1" min="0" max="100" data-path="frax.majorPct" value="${numVal(state.frax?.majorPct)}" placeholder="Ex.: 14.5">
+            </label>
+            <label class="field">FRAX 10 anos — Quadril (%)
+              <input type="number" step="0.1" min="0" max="100" data-path="frax.hipPct" value="${numVal(state.frax?.hipPct)}" placeholder="Ex.: 3.2">
+            </label>
+          </div>
+          ${
+            frax.fields.hasScores
+              ? `<div style="margin-top:8px;">
+                   <span class="badge ${frax.fields.aboveThreshold ? 'badge-warning' : 'badge-success'}">
+                     ${
+                       frax.fields.aboveThreshold
+                         ? 'Acima do limiar usual de intervenção (≥ 20% Maior ou ≥ 3% Quadril)'
+                         : 'Abaixo do limiar fixo 20% / 3% — correlacionar com limiar etário (NOGG/ABRASSO)'
+                     }
+                   </span>
+                 </div>`
+              : ''
+          }
         </div>
       </div>
     </details>
