@@ -29,16 +29,67 @@
       <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="bodycomp">
         Composição Corporal
       </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="instructions">
+        Instruções de Uso
+      </button>
     </nav>
 
     <div class="header-actions">
-      <button type="button" id="btnHelp" class="btn btn-ghost">Guia Rápido</button>
       <button type="button" id="btnClinicConfig" class="btn btn-secondary">Config. Clínica (MVS)</button>
       <button type="button" id="btnResetAll" class="btn btn-danger-outline">Limpar Exame</button>
     </div>
   </header>
 
-  <main class="workspace">
+  <div class="clinical-disclaimer-banner no-print" role="note">
+    <strong>Aviso de Responsabilidade Clínica:</strong> Ferramenta auxiliar de apoio à digitação e conferência densitométrica. Todos os valores extraídos por OCR local, alertas matemáticos e sugestões clínicas devem ser integralmente revisados e validados pelo médico radiologista/densitometrista responsável antes da emissão do laudo definitivo.
+  </div>
+
+  <!-- ABA DEDICADA: INSTRUÇÕES DE USO -->
+  <section id="instructionsView" class="instructions-view no-print" hidden>
+    <div class="instructions-container">
+      <div class="card">
+        <h2>Instruções de Uso — DXA Laudo Local</h2>
+        <p class="empty-state" style="margin-bottom:14px;">
+          Fluxo rápido para laudos de <strong>Densitometria Óssea</strong> e <strong>Composição Corporal por DXA</strong> em aparelhos <strong>Hologic Horizon Wi</strong>, 100% no navegador e sem envio de dados.
+        </p>
+
+        <div class="instructions-grid">
+          <div class="inst-step">
+            <span class="inst-num">1</span>
+            <h3>Envie as imagens ou PDF</h3>
+            <p>Arraste 3–5 prints JPG/PNG (Coluna, Fêmur, Rádio e Questionário), cole direto com <kbd>Ctrl</kbd>+<kbd>V</kbd>, use <strong>Iniciar Captura de Tela</strong> (<kbd>Alt+C</kbd>) ou envie o <strong>PDF nativo</strong> exportado do Hologic (leitura exata sem OCR).</p>
+          </div>
+          <div class="inst-step">
+            <span class="inst-num">2</span>
+            <h3>Confira a Auditoria Matemática</h3>
+            <p>Cada linha valida <code>CMO ÷ Área ≈ DMO</code>, consistência de sinal com <code>PR%</code>/<code>AM%</code> e soma de áreas <code>L1–L4</code>. Linhas em vermelho indicam divergência de OCR para revisão imediata.</p>
+          </div>
+          <div class="inst-step">
+            <span class="inst-num">3</span>
+            <h3>Revise Alertas &amp; Diretrizes</h3>
+            <p>O sistema verifica a regra vertebral <strong>&gt; 1,0 DP</strong> (ISCD 2023) com seleção em 1 clique da combinação pré-calculada, detecta corticoides em texto livre no questionário, sinaliza fratura por fragilidade e calcula evolução pela <strong>MVS</strong>.</p>
+          </div>
+          <div class="inst-step">
+            <span class="inst-num">4</span>
+            <h3>Escolha o Formato e Exporte</h3>
+            <p>Alterne entre <strong>Modelo Clínica</strong> e <strong>PADI 2026 (Tabela)</strong>, selecione <strong>Auto / T-score / Z-score</strong> (imprime apenas o escolhido) e use <strong>Copiar Formatado</strong>, <strong>Baixar .RTF</strong> ou <strong>Imprimir / PDF</strong>.</p>
+          </div>
+        </div>
+
+        <div class="inst-box inst-warning">
+          <h4>Responsabilidade Clínica</h4>
+          <p>Este software é um instrumento de apoio operacional. A acurácia dos dados lidos por OCR depende da qualidade da imagem capturada, e a interpretação médica final, exclusão de vértebras por artefatos, correlação clínica e assinatura do laudo são de responsabilidade exclusiva do médico usuário.</p>
+        </div>
+
+        <div class="inst-box inst-privacy">
+          <h4>Privacidade, LGPD e Armazenamento Local</h4>
+          <p><strong>Nenhum dado de paciente, imagem ou laudo fica salvo no site ou é enviado para servidores externos.</strong> Todo o processamento ocorre na memória RAM da aba aberta e é apagado ao recarregar ou fechar o navegador. O navegador armazena apenas: (a) suas preferências da clínica/MVS em <code>localStorage</code> e (b) os arquivos estáticos de idioma do OCR (<code>Tesseract.js</code>) em cache (<code>IndexedDB</code>).</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <main id="workspaceMain" class="workspace">
     <!-- COLUNA ESQUERDA: CAPTURA, ALERTAS E REVISÃO -->
     <section class="workspace-left no-print">
       <!-- 1. CAPTURA E IMPORTAÇÃO -->
@@ -228,5 +279,15 @@
       </div>
     </div>
   </dialog>
+  <footer class="app-footer no-print">
+    <div class="footer-signature">
+      <strong>Feito por Dr. Diego André Eifer — Radiologista</strong>
+      <span>•</span>
+      <span>Uso exclusivo como ferramenta auxiliar de apoio; a revisão dos dados, interpretação e conduta médica são de responsabilidade integral do profissional usuário.</span>
+    </div>
+    <p class="footer-privacy">
+      Privacidade e LGPD: Nenhum dado de paciente, imagem, questionário ou laudo fica salvo no site nem é enviado para servidores externos — tudo permanece apenas na memória RAM da aba atual e é descartado ao recarregar ou fechar a página. O navegador salva localmente apenas: (1) configurações da clínica/MVS (<code>localStorage</code>) e (2) cache dos arquivos de idioma do OCR (<code>IndexedDB</code>).
+    </p>
+  </footer>
 </body>
 </html>
