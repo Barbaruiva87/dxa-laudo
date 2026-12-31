@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DXA Laudo Local — Hologic Horizon Wi</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <!-- Tesseract.js v5 (100% client-side WebAssembly OCR, sem API externa) -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <header class="app-header no-print">
+    <div class="header-brand">
+      <div class="brand-logo" aria-hidden="true">DXA</div>
+      <div>
+        <h1>DXA Laudo Local <span class="brand-sub">Hologic Horizon Wi</span></h1>
+        <p class="brand-meta">
+          <span class="badge badge-success">100% Local • Sem API • LGPD</span>
+          <span class="badge badge-neutral">ISCD 2023 • CBR/PADI 2026 • ROS</span>
+        </p>
+      </div>
+    </div>
+
+    <nav class="header-tabs" role="tablist" aria-label="Modo de exame">
+      <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="dxa">
+        Densitometria Óssea
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="bodycomp">
+        Composição Corporal
+      </button>
+    </nav>
+
+    <div class="header-actions">
+      <button type="button" id="btnHelp" class="btn btn-ghost">Guia Rápido</button>
+      <button type="button" id="btnClinicConfig" class="btn btn-secondary">Config. Clínica (MVS)</button>
+      <button type="button" id="btnResetAll" class="btn btn-danger-outline">Limpar Exame</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- COLUNA ESQUERDA: CAPTURA, ALERTAS E REVISÃO -->
+    <section class="workspace-left no-print">
+      <!-- 1. CAPTURA E IMPORTAÇÃO -->
+      <article class="card capture-card">
+        <div class="card-header">
+          <h2>1. Captura de Telas / Imagens</h2>
+          <span class="hint-pill">Aceita <strong>Ctrl+V</strong> direto na página</span>
+        </div>
+
+        <div id="dropZone" class="drop-zone" tabindex="0" role="button" aria-label="Arraste imagens JPG, PNG ou PDF, ou clique para selecionar">
+          <input type="file" id="fileInput" multiple accept="image/*,.pdf" hidden>
+          <div class="drop-zone-content">
+            <strong>Arraste 3–5 imagens do Hologic / Questionário (JPG, PNG ou PDF)</strong>
+            <span>ou clique para selecionar • ou cole com <kbd>Ctrl</kbd>+<kbd>V</kbd></span>
+          </div>
+        </div>
+
+        <div class="screen-capture-bar">
+          <button type="button" id="btnStartCapture" class="btn btn-primary btn-sm">
+            Iniciar Captura de Tela
+          </button>
+          <button type="button" id="btnSnapCapture" class="btn btn-accent btn-sm" disabled>
+            Capturar Tela Agora (<kbd>Alt+C</kbd>)
+          </button>
+          <button type="button" id="btnStopCapture" class="btn btn-ghost btn-sm" hidden>
+            Encerrar Captura
+          </button>
+          <span id="captureStatus" class="capture-status">Captura inativa</span>
+        </div>
+        <video id="captureVideo" class="capture-video-hidden" autoplay playsinline muted></video>
+
+        <div id="ocrProgressContainer" class="ocr-progress" hidden>
+          <div class="ocr-progress-header">
+            <span id="ocrProgressLabel">Inicializando OCR local...</span>
+            <span id="ocrProgressPct">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="ocrProgressBar" class="progress-fill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div id="imageQueue" class="image-queue"></div>
+      </article>
+
+      <!-- 2. ALERTAS E AUDITORIA -->
+      <article class="card alerts-card">
+        <div class="card-header">
+          <h2>2. Auditoria Matemática &amp; Alertas Clínicos</h2>
+          <div id="alertSummaryBadges" class="alert-summary-badges"></div>
+        </div>
+        <div id="alertsPanel" class="alerts-panel">
+          <p class="empty-state">Envie as imagens ou preencha os dados para rodar a auditoria automática (prova real DMO, regra vertebral &gt; 1,0 DP, cruzamento do questionário e MVS).</p>
+        </div>
+      </article>
+
+      <!-- 3. REVISÃO ESTRUTURADA -->
+      <article class="card review-card">
+        <div class="card-header">
+          <h2>3. Revisão dos Dados Extraídos</h2>
+          <span class="hint-pill">Edite qualquer valor — o laudo atualiza ao vivo</span>
+        </div>
+        <div id="reviewPanel" class="review-panel"></div>
+      </article>
+    </section>
+
+    <!-- COLUNA DIREITA: PRÉVIA DO LAUDO E EXPORTAÇÃO -->
+    <section class="workspace-right">
+      <article class="card preview-card">
+        <div class="preview-toolbar no-print">
+          <div class="toolbar-group">
+            <span class="toolbar-label">Formato:</span>
+            <div class="segmented" role="group" aria-label="Formato do laudo">
+              <button type="button" class="seg-btn active" data-template="clinic">Modelo Clínica</button>
+              <button type="button" class="seg-btn" data-template="padi">PADI 2026 (Tabela)</button>
+            </div>
+          </div>
+
+          <div class="toolbar-group">
+            <span class="toolbar-label">Escore na impressão:</span>
+            <div class="segmented" role="group" aria-label="Escore exibido">
+              <button type="button" class="seg-btn active" data-scoremode="auto">Auto</button>
+              <button type="button" class="seg-btn" data-scoremode="tscore">T-score</button>
+              <button type="button" class="seg-btn" data-scoremode="zscore">Z-score</button>
+            </div>
+            <span id="activeScoreBadge" class="badge badge-info">T-score</span>
+          </div>
+
+          <div class="toolbar-group toolbar-checks">
+            <label class="inline-check">
+              <input type="checkbox" id="chkIncludeHeader" checked>
+              Incluir dados do paciente
+            </label>
+            <label class="inline-check">
+              <input type="checkbox" id="chkIncludeFrax">
+              Incluir resumo FRAX
+            </label>
+          </div>
+
+          <div class="toolbar-actions">
+            <button type="button" id="btnCopyReport" class="btn btn-primary">Copiar Formatado</button>
+            <button type="button" id="btnDownloadRtf" class="btn btn-secondary">Baixar .RTF</button>
+            <button type="button" id="btnPrintReport" class="btn btn-ghost">Imprimir / PDF</button>
+          </div>
+        </div>
+
+        <div id="copyFeedback" class="copy-feedback no-print" hidden></div>
+
+        <div id="reportPreview" class="report-paper" aria-live="polite"></div>
+
+        <div class="custom-notes-box no-print">
+          <label for="customNotesInput">Observações adicionais do radiologista (opcional — entra ao final do laudo):</label>
+          <textarea id="customNotesInput" rows="2" placeholder="Ex.: Correlação com radiografia simples da coluna lombar recomendada..."></textarea>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <!-- MODAL: CONFIGURAÇÕES DA CLÍNICA -->
+  <dialog id="clinicConfigDialog" class="modal-dialog no-print">
+    <form method="dialog" id="clinicConfigForm" class="modal-content">
+      <div class="modal-header">
+        <h3>Configurações da Clínica &amp; MVS</h3>
+        <button type="button" class="btn-close" data-close-dialog="clinicConfigDialog" aria-label="Fechar">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <label>Equipamento padrão
+            <input type="text" name="equipmentName" required>
+          </label>
+          <label>Médico / CRM (opcional no rodapé)
+            <input type="text" name="physicianName" placeholder="Ex.: Dr(a). Nome — CRM/UF 00000">
+          </label>
+        </div>
+        <h4>Mínima Variação Significativa (MVS — IC 95%)</h4>
+        <div class="form-grid-2">
+          <label>Coluna L1–L4 (g/cm²)
+            <input type="number" step="0.001" name="mvsSpine" required>
+          </label>
+          <label>Coluna L1–L4 (%)
+            <input type="number" step="0.1" name="mvsSpinePct" required>
+          </label>
+          <label>Fêmur Total (g/cm²)
+            <input type="number" step="0.001" name="mvsHip" required>
+          </label>
+          <label>Fêmur Total (%)
+            <input type="number" step="0.1" name="mvsHipPct" required>
+          </label>
+          <label>Rádio Distal 33% (g/cm²)
+            <input type="number" step="0.001" name="mvsRadius" required>
+          </label>
+          <label>Rádio Distal 33% (%)
+            <input type="number" step="0.1" name="mvsRadiusPct" required>
+          </label>
+          <label>Corpo Inteiro (g/cm²)
+            <input type="number" step="0.001" name="mvsWholeBody" required>
+          </label>
+          <label>Corpo Inteiro (%)
+            <input type="number" step="0.1" name="mvsWholeBodyPct" required>
+          </label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btnRestoreDefaults" class="btn btn-ghost">Restaurar Padrões</button>
+        <button type="submit" class="btn btn-primary">Salvar Configurações</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL: GUIA RÁPIDO -->
+  <dialog id="helpDialog" class="modal-dialog no-print">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Guia Rápido de Uso — DXA Laudo Local</h3>
+        <button type="button" class="btn-close" data-close-dialog="helpDialog" aria-label="Fechar">&times;</button>
+      </div>
+      <div class="modal-body help-body">
+        <ol>
+          <li><strong>Envie as imagens</strong> do Hologic Horizon Wi (Coluna, Fêmur, Rádio, Questionário) arrastando, clicando na área pontilhada, usando <strong>Ctrl+V</strong> ou o botão <strong>Iniciar Captura de Tela</strong> (<kbd>Alt+C</kbd>). Se exportar PDF nativo do Hologic, a leitura é 100% exata sem OCR.</li>
+          <li><strong>Confira os badges matemáticos:</strong> cada linha da tabela valida automaticamente <code>CMO / Área ≈ DMO</code> e o sinal do T/Z-score frente a <code>PR%</code> e <code>AM%</code>.</li>
+          <li><strong>Analise os alertas clínicos:</strong> o sistema verifica a regra vertebral de <strong>&gt; 1,0 DP</strong> (ISCD 2023), sugere a combinação pré-calculada pelo aparelho, detecta conflitos no questionário (ex.: corticoide em texto livre) e calcula evolução pela <strong>MVS</strong>.</li>
+          <li><strong>Escolha o formato e exporte:</strong> alterne entre <strong>Modelo Clínica</strong> e <strong>PADI 2026</strong>, escolha <strong>Auto / T-score / Z-score</strong> e clique em <strong>Copiar Formatado</strong> ou <strong>Baixar .RTF</strong>.</li>
+        </ol>
+        <p class="help-note"><strong>Privacidade (LGPD):</strong> todo o processamento ocorre exclusivamente na memória do seu navegador. Nenhuma imagem ou dado de paciente é enviado para servidores externos.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-close-dialog="helpDialog">Entendi</button>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>

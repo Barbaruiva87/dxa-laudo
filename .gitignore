@@ -1,0 +1,8 @@
+.agents/
+*.jpg
+*.jpeg
+*.png
+*.pdf
+.DS_Store
+__pycache__/
+node_modules/
