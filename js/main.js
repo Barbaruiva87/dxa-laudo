@@ -11,14 +11,15 @@ import {
   fileToCanvas,
   setupCapture,
 } from './capture.js';
-import { getImageStats } from './imagePreprocess.js';
+import { detectColorBodyMap, getImageStats } from './imagePreprocess.js';
 import { parseHologicScreen, parseMetadataText, parseTableText } from './parsers/hologicParser.js';
 import { parseQuestionnaireScreen } from './parsers/questionnaireParser.js';
-import { parseBodyCompScreen } from './parsers/bodyCompParser.js';
+import { parseBodyCompIndicesScreen, parseWholeBodyScreen } from './parsers/bodyCompParser.js';
 import { runMathAudit } from './clinical/mathAudit.js';
 import {
   classifyDiagnosis,
   evaluateBodyComp,
+  evaluateBodyCompAlerts,
   evaluateClinicalRules,
   evaluateEvolution,
   getValidSitesSummary,
@@ -91,9 +92,12 @@ function computeDerived() {
   const diagnosis = classifyDiagnosis(validSites, activeScoreType, hasFragilityFx);
   const evolution = evaluateEvolution(state);
   const bodyComp = evaluateBodyComp(state);
-  const clinicalAlerts = evaluateClinicalRules(state, diagnosis, scoreResolution);
 
-  const allAlerts = [...mathAudit.alerts, ...clinicalAlerts];
+  const allAlerts =
+    state.activeTab === 'bodycomp'
+      ? evaluateBodyCompAlerts(state, bodyComp)
+      : [...mathAudit.alerts, ...evaluateClinicalRules(state, diagnosis, scoreResolution)];
+
   return {
     scoreResolution,
     activeScoreType,
@@ -257,6 +261,45 @@ function mergeQuestionnaireResult(qRes) {
   if (qRes.pregnancies !== null) state.questionnaire.pregnancies = qRes.pregnancies;
 }
 
+function mergeBodyCompResult(bcRes) {
+  if (!bcRes) return;
+  if (bcRes.meta) mergeMetadata(bcRes.meta);
+  const bc = bcRes.bodyComp || {};
+  for (const [k, v] of Object.entries(bc)) {
+    if (k === 'limbs' && v) {
+      for (const limbKey of Object.keys(v)) {
+        if (v[limbKey]?.bmd !== null || v[limbKey]?.leanG !== null) {
+          state.bodyComp.limbs[limbKey] = v[limbKey];
+        }
+      }
+    } else if (v !== null && v !== undefined) {
+      state.bodyComp[k] = v;
+    }
+  }
+  if (state.patient.weightKg && !state.bodyComp.weightKg) {
+    state.bodyComp.weightKg = state.patient.weightKg;
+  }
+  if (state.patient.heightCm && !state.bodyComp.heightCm) {
+    state.bodyComp.heightCm = state.patient.heightCm;
+  }
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('[data-tab]').forEach((b) => {
+    const isTarget = b.getAttribute('data-tab') === tab;
+    b.classList.toggle('active', isTarget);
+    b.setAttribute('aria-selected', isTarget ? 'true' : 'false');
+  });
+  if (tab === 'instructions') {
+    els.workspaceMain.hidden = true;
+    els.instructionsView.hidden = false;
+    return;
+  }
+  els.instructionsView.hidden = true;
+  els.workspaceMain.hidden = false;
+  state.activeTab = tab;
+}
+
 async function processCanvasItem(canvas, filename) {
   const item = {
     id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -270,25 +313,41 @@ async function processCanvasItem(canvas, filename) {
 
   try {
     const stats = getImageStats(canvas);
+    const hasSpineOrHipData =
+      state.spine.combinations['L1-L4']?.bmd !== null ||
+      state.hip.neck?.bmd !== null ||
+      state.hip.total?.bmd !== null;
+
     if (stats.isWhiteBackground) {
       const qRes = await parseQuestionnaireScreen(canvas, (msg, pct) =>
         setProgress(true, `${filename}: ${msg}`, pct)
       );
       mergeQuestionnaireResult(qRes);
       item.detectedType = 'Questionário';
-    } else if (state.activeTab === 'bodycomp') {
-      const bcRes = await parseBodyCompScreen(canvas, (msg, pct) =>
+    } else if (detectColorBodyMap(canvas)) {
+      const bcRes = await parseBodyCompIndicesScreen(canvas, (msg, pct) =>
         setProgress(true, `${filename}: ${msg}`, pct)
       );
-      Object.assign(state.bodyComp, bcRes);
+      mergeBodyCompResult(bcRes);
       item.detectedType = 'Comp. Corporal';
+      if (!hasSpineOrHipData) switchTab('bodycomp');
     } else {
       const hRes = await parseHologicScreen(canvas, (msg, pct) =>
         setProgress(true, `${filename}: ${msg}`, pct)
       );
-      mergeHologicResult(hRes);
-      const siteNames = { spine: 'Coluna', hip: 'Fêmur', radius: 'Rádio' };
-      item.detectedType = siteNames[hRes.site] || 'Hologic';
+      const scanInfo = `${hRes.meta?.scanType || ''} ${hRes.meta?.protocol || ''}`.toLowerCase();
+      if (scanInfo.includes('whole body')) {
+        const wbRes = await parseWholeBodyScreen(canvas, hRes.meta, (msg, pct) =>
+          setProgress(true, `${filename}: ${msg}`, pct)
+        );
+        mergeBodyCompResult(wbRes);
+        item.detectedType = 'Corpo Inteiro';
+        if (!hasSpineOrHipData) switchTab('bodycomp');
+      } else {
+        mergeHologicResult(hRes);
+        const siteNames = { spine: 'Coluna', hip: 'Fêmur', radius: 'Rádio' };
+        item.detectedType = siteNames[hRes.site] || 'Hologic';
+      }
     }
     item.status = 'done';
   } catch (err) {
@@ -367,22 +426,9 @@ function init() {
   // Tabs
   document.querySelectorAll('[data-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('[data-tab]').forEach((b) => {
-        b.classList.remove('active');
-        b.setAttribute('aria-selected', 'false');
-      });
-      btn.classList.add('active');
-      btn.setAttribute('aria-selected', 'true');
       const tab = btn.getAttribute('data-tab');
-      if (tab === 'instructions') {
-        els.workspaceMain.hidden = true;
-        els.instructionsView.hidden = false;
-        return;
-      }
-      els.instructionsView.hidden = true;
-      els.workspaceMain.hidden = false;
-      state.activeTab = tab;
-      renderAll({ rebuildReview: true });
+      switchTab(tab);
+      if (tab !== 'instructions') renderAll({ rebuildReview: true });
     });
   });
 
