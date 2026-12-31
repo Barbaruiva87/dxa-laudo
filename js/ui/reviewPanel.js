@@ -82,7 +82,7 @@ export function renderReviewPanel({ container, state, derived, onMutate }) {
               <input type="number" step="0.1" data-path="bodyComp.bmcTotalG" value="${numVal(bc.bmcTotalG)}">
             </label>
             <label class="field">Taxa Metabólica Repouso (Cal/dia)
-              <input type="number" step="1" data-path="bodyComp.rmrKcal" value="${numVal(bc.rmrKcal)}">
+              <input type="number" step="1" data-path="bodyComp.rmrKcal" value="${numVal(bc.rmrKcal)}" placeholder="${evalBc.rmrIsAuto ? `Auto: ${evalBc.rmrEffective}` : ''}">
             </label>
             <label class="field">Massa Magra Total (kg)
               <input type="number" step="0.01" data-path="bodyComp.leanTotalKg" value="${numVal(bc.leanTotalKg)}">
@@ -91,7 +91,7 @@ export function renderReviewPanel({ container, state, derived, onMutate }) {
               <input type="number" step="0.1" data-path="bodyComp.leanPercent" value="${numVal(bc.leanPercent)}">
             </label>
             <label class="field">Massa Magra Apendicular (kg)
-              <input type="number" step="0.01" data-path="bodyComp.almKg" value="${numVal(bc.almKg)}">
+              <input type="number" step="0.01" data-path="bodyComp.almKg" value="${numVal(evalBc.almKg)}">
             </label>
             <label class="field">Gordura Total (kg)
               <input type="number" step="0.01" data-path="bodyComp.fatTotalKg" value="${numVal(bc.fatTotalKg)}">
@@ -105,13 +105,33 @@ export function renderReviewPanel({ container, state, derived, onMutate }) {
                 <input type="number" step="0.1" placeholder="Gin." data-path="bodyComp.gynoidFatPercent" value="${numVal(bc.gynoidFatPercent)}">
               </div>
             </label>
+            <label class="field">FMI (kg/m²) / ALMI (kg/m²) / Rel. A/G
+              <div class="form-grid-3">
+                <input type="number" step="0.1" placeholder="FMI" data-path="bodyComp.fmiDirect" value="${numVal(bc.fmiDirect)}">
+                <input type="number" step="0.01" placeholder="ALMI" data-path="bodyComp.almiDirect" value="${numVal(bc.almiDirect)}">
+                <input type="number" step="0.01" placeholder="A/G" data-path="bodyComp.agRatioDirect" value="${numVal(bc.agRatioDirect)}">
+              </div>
+            </label>
+            <label class="field">TAV / VAT: Massa (g) | Vol. (cm³) | Área (cm²)
+              <div class="form-grid-3">
+                <input type="number" step="1" placeholder="g" data-path="bodyComp.vatMassG" value="${numVal(bc.vatMassG)}">
+                <input type="number" step="1" placeholder="cm³" data-path="bodyComp.vatVolumeCm3" value="${numVal(bc.vatVolumeCm3)}">
+                <input type="number" step="1" placeholder="cm²" data-path="bodyComp.vatAreaCm2" value="${numVal(bc.vatAreaCm2)}">
+              </div>
+            </label>
           </div>
           <div class="frax-card">
-            <strong>Índices calculados automaticamente:</strong>
+            <strong>Índices calculados / extraídos:</strong>
             IMC: <strong>${fmtNum(evalBc.bmi, 1)} kg/m²</strong> (${esc(evalBc.bmiClass || '—')}) |
             Índice MMA/h²: <strong>${fmtNum(evalBc.almi, 2)} kg/m²</strong> |
-            Índice Gordura (FMI): <strong>${fmtNum(evalBc.fmi, 2)} kg/m²</strong> |
-            Relação A/G: <strong>${fmtNum(evalBc.agRatio, 2)}</strong>
+            Índice Gordura (FMI): <strong>${fmtNum(evalBc.fmi, 1)} kg/m²</strong> |
+            Relação A/G: <strong>${fmtNum(evalBc.agRatio, 2)}</strong> |
+            TAV Área: <strong>${bc.vatAreaCm2 ?? '—'} cm²</strong>
+            ${
+              bc.limbs?.leftLeg?.bmd || bc.limbs?.rightLeg?.bmd
+                ? `<div style="margin-top:4px; color:#475569;">Membros (DMO): Perna E <strong>${fmtNum(bc.limbs.leftLeg?.bmd, 3)}</strong> vs Perna D <strong>${fmtNum(bc.limbs.rightLeg?.bmd, 3)}</strong> g/cm² | Braço E <strong>${fmtNum(bc.limbs.leftArm?.bmd, 3)}</strong> vs Braço D <strong>${fmtNum(bc.limbs.rightArm?.bmd, 3)}</strong> g/cm²</div>`
+                : ''
+            }
           </div>
         </div>
       </details>
