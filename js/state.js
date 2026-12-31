@@ -204,12 +204,21 @@ export function createInitialState(clinicConfig = loadClinicConfig()) {
       scoreMode: 'auto', // 'auto' | 'tscore' | 'zscore'
       includePatientHeader: true,
       includeFraxSummary: false,
+      includeGarvan: false,
       includedAlertIds: [],
       customNotes: '',
     },
     frax: {
       majorPct: null,
       hipPct: null,
+    },
+    garvan: {
+      priorFracturesCount: null,
+      fallsLast12m: 0,
+      manualAny5: null,
+      manualAny10: null,
+      manualHip5: null,
+      manualHip10: null,
     },
     images: [],
   };
