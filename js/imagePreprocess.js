@@ -31,6 +31,32 @@ export function getImageStats(canvas) {
 }
 
 /**
+ * Detecta o mapa colorido de Composição Corporal (Tela 2 Advanced Body Composition)
+ * na região superior central (x: 32%..56%, y: 8%..55%).
+ */
+export function detectColorBodyMap(canvas) {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const { width, height } = canvas;
+  const x0 = Math.round(width * 0.32);
+  const x1 = Math.round(width * 0.56);
+  const y0 = Math.round(height * 0.08);
+  const y1 = Math.round(height * 0.55);
+  const data = ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+
+  let saturated = 0;
+  let total = 0;
+  for (let i = 0; i < data.length; i += 16) {
+    const r = data[i];
+    const g = data[i + 1];
+    const b = data[i + 2];
+    const sat = Math.max(r, g, b) - Math.min(r, g, b);
+    if (sat > 75) saturated++;
+    total++;
+  }
+  return total > 0 && saturated / total > 0.12;
+}
+
+/**
  * Detecta dinamicamente as regiões da tela Hologic:
  * - Painel esquerdo (dados do paciente e da varredura), se existir
  * - Tabela "Resumo dos resultados"
