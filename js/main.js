@@ -58,12 +58,12 @@ const els = {
   btnPrintReport: document.getElementById('btnPrintReport'),
   copyFeedback: document.getElementById('copyFeedback'),
   btnClinicConfig: document.getElementById('btnClinicConfig'),
-  btnHelp: document.getElementById('btnHelp'),
   btnResetAll: document.getElementById('btnResetAll'),
+  workspaceMain: document.getElementById('workspaceMain'),
+  instructionsView: document.getElementById('instructionsView'),
   clinicConfigDialog: document.getElementById('clinicConfigDialog'),
   clinicConfigForm: document.getElementById('clinicConfigForm'),
   btnRestoreDefaults: document.getElementById('btnRestoreDefaults'),
-  helpDialog: document.getElementById('helpDialog'),
 };
 
 function setProgress(visible, label = '', pct = 0) {
@@ -372,7 +372,15 @@ function init() {
       });
       btn.classList.add('active');
       btn.setAttribute('aria-selected', 'true');
-      state.activeTab = btn.getAttribute('data-tab');
+      const tab = btn.getAttribute('data-tab');
+      if (tab === 'instructions') {
+        els.workspaceMain.hidden = true;
+        els.instructionsView.hidden = false;
+        return;
+      }
+      els.instructionsView.hidden = true;
+      els.workspaceMain.hidden = false;
+      state.activeTab = tab;
       renderAll({ rebuildReview: true });
     });
   });
@@ -440,10 +448,6 @@ function init() {
   els.btnClinicConfig.addEventListener('click', () => {
     populateConfigForm(state.clinicConfig);
     els.clinicConfigDialog.showModal();
-  });
-
-  els.btnHelp.addEventListener('click', () => {
-    els.helpDialog.showModal();
   });
 
   document.querySelectorAll('[data-close-dialog]').forEach((btn) => {
