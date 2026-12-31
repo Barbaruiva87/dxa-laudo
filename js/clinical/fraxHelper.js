@@ -28,6 +28,14 @@ export function buildFraxSummary(state) {
     ? state.hip.neck.tScore.toFixed(1)
     : '—';
 
+  const majorPct = state.frax?.majorPct;
+  const hipPct = state.frax?.hipPct;
+  const hasScores =
+    (majorPct !== null && majorPct !== undefined) ||
+    (hipPct !== null && hipPct !== undefined);
+  const aboveThreshold =
+    (majorPct !== null && majorPct >= 20) || (hipPct !== null && hipPct >= 3);
+
   const plainLines = [
     `FRAX® Brasil — Dados consolidados:`,
     `Idade: ${state.patient.age ?? '—'} anos | Sexo: ${state.patient.sex === 'male' ? 'Masculino' : 'Feminino'}`,
@@ -38,6 +46,18 @@ export function buildFraxSummary(state) {
     `Álcool ≥ 3 doses/dia: ${alcohol}`,
     `Colo do fêmur (Hologic): DMO ${neckBmd} (T-score ${neckT})`,
   ];
+
+  if (hasScores) {
+    plainLines.push(
+      `Risco absoluto em 10 anos (FRAX®): Fratura osteoporótica maior = ${
+        majorPct ?? '—'
+      }% | Quadril = ${hipPct ?? '—'}% (${
+        aboveThreshold
+          ? 'acima do limiar usual de intervenção ≥20% / ≥3%'
+          : 'abaixo do limiar fixo 20%/3% — correlacionar com limiar etário'
+      }).`
+    );
+  }
 
   return {
     fields: {
@@ -54,6 +74,10 @@ export function buildFraxSummary(state) {
       alcohol,
       neckBmd,
       neckT,
+      majorPct,
+      hipPct,
+      hasScores,
+      aboveThreshold,
     },
     plainText: plainLines.join('\n'),
   };
