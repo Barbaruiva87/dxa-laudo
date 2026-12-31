@@ -51,8 +51,25 @@ export function buildClinicReportModel(state, derived) {
 
   if (state.activeTab === 'bodycomp') {
     const bc = state.bodyComp;
-    const blocks = [
-      { type: 'h3', text: 'COMPOSIÇÃO CORPORAL POR DXA' },
+    const blocks = [{ type: 'h3', text: 'COMPOSIÇÃO CORPORAL POR DXA' }];
+
+    if (state.reportOptions.includePatientHeader) {
+      const idParts = [];
+      if (state.patient.name?.trim()) idParts.push(`Paciente: ${state.patient.name.trim()}`);
+      if (state.patient.id?.trim()) idParts.push(`Registro: ${state.patient.id.trim()}`);
+      if (state.patient.age) idParts.push(`Idade: ${state.patient.age} anos`);
+      idParts.push(`Sexo: ${state.patient.sex === 'male' ? 'Masculino' : 'Feminino'}`);
+      blocks.push({ type: 'p', text: idParts.join(' | ') });
+    }
+
+    blocks.push({
+      type: 'p',
+      text: `Aparelho: ${state.scanMeta.equipment || cfg.equipmentName}${
+        state.scanMeta.softwareVersion ? ` (Software ${state.scanMeta.softwareVersion})` : ''
+      }.`,
+    });
+
+    blocks.push(
       { type: 'h4', text: 'Dados Antropométricos:' },
       { type: 'p', text: `Peso: ${fmtNum(bodyComp.weight, 1)} kg` },
       { type: 'p', text: `Altura: ${fmtNum(bodyComp.heightCm, 1)} cm` },
@@ -71,7 +88,7 @@ export function buildClinicReportModel(state, derived) {
       { type: 'h4', text: 'Compartimento Magro:' },
       { type: 'p', text: `Massa Magra Total: ${fmtNum(bc.leanTotalKg, 2)} kg` },
       { type: 'p', text: `Tecido magro corporal Total: ${fmtNum(bc.leanPercent, 1)}%` },
-      { type: 'p', text: `Massa Magra Apendicular (MMA): ${fmtNum(bc.almKg, 2)} kg` },
+      { type: 'p', text: `Massa Magra Apendicular (MMA): ${fmtNum(bodyComp.almKg, 2)} kg` },
       {
         type: 'p',
         text: `Índice de MMA ajustado pela estatura: ${fmtNum(bodyComp.almi, 2)} kg/m² (Referência: Homens ≥ 7,26 kg/m² | Mulheres ≥ 5,50 kg/m²)`,
@@ -85,23 +102,44 @@ export function buildClinicReportModel(state, derived) {
       { type: 'p', text: `Gordura Androide: ${fmtNum(bc.androidFatPercent, 1)}% | Gordura Ginóide: ${fmtNum(bc.gynoidFatPercent, 1)}%` },
       {
         type: 'p',
-        text: `Índice de gordura corporal: ${fmtNum(bodyComp.fmi, 2)} kg/m² (Referência: Homens 3–6 kg/m² | Mulheres 5–9 kg/m²)`,
+        text: `Índice de gordura corporal (FMI): ${fmtNum(bodyComp.fmi, 1)} kg/m² (Referência: Homens 3–6 kg/m² | Mulheres 5–9 kg/m²)`,
       },
       {
         type: 'p',
         text: `Relação A/G: ${fmtNum(bodyComp.agRatio, 2)} (Referência: < 1,0)`,
-      },
+      }
+    );
+
+    if (bc.vatAreaCm2 !== null && bc.vatAreaCm2 !== undefined) {
+      blocks.push({
+        type: 'p',
+        text: `Tecido Adiposo Visceral (TAV/VAT): Área estimada ${bc.vatAreaCm2} cm²${
+          bc.vatMassG !== null ? ` | Massa ${bc.vatMassG} g` : ''
+        }${bc.vatVolumeCm3 !== null ? ` | Volume ${bc.vatVolumeCm3} cm³` : ''} — ${bodyComp.vatStatus}.`,
+      });
+    }
+
+    blocks.push(
       {
         type: 'p',
         text: `Conclusão: os valores de massa gorda encontram-se ${bodyComp.agStatus || '—'}.`,
       },
       {
         type: 'p',
-        text: `Taxa metabólica em repouso: ${bc.rmrKcal ?? '—'} Cal/dia`,
-      },
-    ];
+        text: `Taxa metabólica em repouso: ${bodyComp.rmrEffective ?? '—'} Cal/dia${
+          bodyComp.rmrIsAuto ? ' (estimada pela equação de Cunningham)' : ''
+        }`,
+      }
+    );
+
+    for (const note of extraNotes) {
+      blocks.push({ type: 'note', text: note });
+    }
     if (state.reportOptions.customNotes?.trim()) {
       blocks.push({ type: 'note', text: state.reportOptions.customNotes.trim() });
+    }
+    if (cfg.physicianName?.trim()) {
+      blocks.push({ type: 'p', text: cfg.physicianName.trim() });
     }
     return { title: 'Composição Corporal por DXA', blocks };
   }
