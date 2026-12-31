@@ -4,6 +4,7 @@ import {
   SPINE_COMBINATION_KEYS,
 } from '../state.js';
 import { buildFraxSummary } from '../clinical/fraxHelper.js';
+import { calculateGarvan } from '../clinical/garvanCalculator.js';
 import { fmtNum } from '../reports/reportClinic.js';
 
 function esc(s) {
@@ -126,6 +127,7 @@ export function renderReviewPanel({ container, state, derived, onMutate }) {
   const comboOptions = availableCombos.length ? availableCombos : SPINE_COMBINATION_KEYS;
   const activeCombo = state.spine.combinations[state.spine.selectedRegion];
   const frax = buildFraxSummary(state);
+  const garvan = calculateGarvan(state);
 
   container.innerHTML = `
     <!-- DADOS DO PACIENTE E EQUIPAMENTO -->
@@ -481,11 +483,68 @@ export function renderReviewPanel({ container, state, derived, onMutate }) {
               : ''
           }
         </div>
+
+        <div class="frax-card" style="background:#f0fdf4; border-color:#bbf7d0;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <strong>Calculador Automático Garvan (Risco em 5 e 10 anos)</strong>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <span class="badge badge-neutral">${esc(garvan.modelLabel)}</span>
+              <a href="https://www.garvan.org.au/bone-fracture-risk" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-ghost">Garvan Oficial</a>
+            </div>
+          </div>
+
+          <div class="form-grid-2" style="margin-top:8px;">
+            <label class="field">Fraturas prévias (após 50 anos)
+              <select data-path="garvan.priorFracturesCount">
+                <option value="" ${state.garvan?.priorFracturesCount === null ? 'selected' : ''}>Automático (${garvan.priorFractures} pelo questionário)</option>
+                <option value="0" ${String(state.garvan?.priorFracturesCount) === '0' ? 'selected' : ''}>0 fraturas</option>
+                <option value="1" ${String(state.garvan?.priorFracturesCount) === '1' ? 'selected' : ''}>1 fratura</option>
+                <option value="2" ${String(state.garvan?.priorFracturesCount) === '2' ? 'selected' : ''}>2 fraturas</option>
+                <option value="3" ${String(state.garvan?.priorFracturesCount) === '3' ? 'selected' : ''}>3 ou mais fraturas</option>
+              </select>
+            </label>
+            <label class="field">Quedas nos últimos 12 meses
+              <select data-path="garvan.fallsLast12m">
+                <option value="0" ${Number(state.garvan?.fallsLast12m ?? 0) === 0 ? 'selected' : ''}>0 quedas</option>
+                <option value="1" ${Number(state.garvan?.fallsLast12m) === 1 ? 'selected' : ''}>1 queda</option>
+                <option value="2" ${Number(state.garvan?.fallsLast12m) === 2 ? 'selected' : ''}>2 quedas</option>
+                <option value="3" ${Number(state.garvan?.fallsLast12m) >= 3 ? 'selected' : ''}>3 ou mais quedas</option>
+              </select>
+            </label>
+          </div>
+
+          <div id="garvanResultBox" style="margin-top:8px;">
+            ${renderGarvanResultHtml(garvan)}
+          </div>
+
+          <div class="form-grid-2" style="margin-top:8px;">
+            <label class="field">Opcional — Garvan 10a Qualquer (%)
+              <input type="number" step="0.1" min="0" max="100" data-path="garvan.manualAny10" value="${numVal(state.garvan?.manualAny10)}" placeholder="Sobrescrever / Masculino">
+            </label>
+            <label class="field">Opcional — Garvan 10a Quadril (%)
+              <input type="number" step="0.1" min="0" max="100" data-path="garvan.manualHip10" value="${numVal(state.garvan?.manualHip10)}" placeholder="Do site oficial">
+            </label>
+          </div>
+        </div>
       </div>
     </details>
   `;
 
   bindPanelEvents(container, state, onMutate);
+}
+
+function renderGarvanResultHtml(garvan) {
+  if (!garvan.available) {
+    return `<p class="empty-state" style="color:#78350f;">${esc(garvan.reason)}</p>`;
+  }
+  return `
+    <div class="frax-grid" style="margin:0;">
+      <span>Qualquer Fratura (5 anos): <strong>${esc(garvan.risk5Text)}</strong></span>
+      <span>Qualquer Fratura (10 anos): <strong>${esc(garvan.risk10Text)}</strong></span>
+      <span>Pontuação do nomograma: <strong>${esc(garvan.points)} pts</strong></span>
+      <span>Base: <strong>Nguyen et al. (2008)</strong></span>
+    </div>
+  `;
 }
 
 function setByPath(obj, path, val) {
@@ -506,13 +565,21 @@ function bindPanelEvents(container, state, onMutate) {
       let val = el.value;
       if (el.type === 'number') {
         val = val === '' ? null : Number(val);
+      } else if (path === 'garvan.priorFracturesCount' || path === 'garvan.fallsLast12m') {
+        val = val === '' ? null : Number(val);
       }
       setByPath(state, path, val);
+      const garvanBox = container.querySelector('#garvanResultBox');
+      if (garvanBox) {
+        garvanBox.innerHTML = renderGarvanResultHtml(calculateGarvan(state));
+      }
       const needsStructureRebuild =
         path === 'spine.selectedRegion' ||
         path === 'patient.sex' ||
         path === 'hip.side' ||
-        path === 'radius.side';
+        path === 'radius.side' ||
+        path === 'garvan.priorFracturesCount' ||
+        path === 'garvan.fallsLast12m';
       onMutate({ rebuildReview: needsStructureRebuild });
     });
   });
@@ -527,6 +594,10 @@ function bindPanelEvents(container, state, onMutate) {
   container.querySelectorAll('[data-bool-path]').forEach((el) => {
     el.addEventListener('change', () => {
       setByPath(state, el.getAttribute('data-bool-path'), el.value === 'true');
+      const garvanBox = container.querySelector('#garvanResultBox');
+      if (garvanBox) {
+        garvanBox.innerHTML = renderGarvanResultHtml(calculateGarvan(state));
+      }
       onMutate({ rebuildReview: false });
     });
   });
