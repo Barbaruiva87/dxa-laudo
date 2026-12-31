@@ -207,6 +207,10 @@ export function createInitialState(clinicConfig = loadClinicConfig()) {
       includedAlertIds: [],
       customNotes: '',
     },
+    frax: {
+      majorPct: null,
+      hipPct: null,
+    },
     images: [],
   };
 }
