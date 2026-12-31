@@ -4,6 +4,7 @@
  */
 
 import { buildFraxSummary } from '../clinical/fraxHelper.js';
+import { buildGarvanReportText, calculateGarvan } from '../clinical/garvanCalculator.js';
 
 export function fmtNum(val, decimals = 3) {
   if (val === null || val === undefined || Number.isNaN(val)) return '—';
@@ -275,6 +276,11 @@ export function buildClinicReportModel(state, derived) {
   if (state.reportOptions.includeFraxSummary) {
     const frax = buildFraxSummary(state);
     blocks.push({ type: 'note', text: frax.plainText });
+  }
+
+  if (state.reportOptions.includeGarvan) {
+    const garvanRes = calculateGarvan(state);
+    blocks.push({ type: 'note', text: buildGarvanReportText(state, garvanRes) });
   }
 
   for (const note of extraNotes) {
