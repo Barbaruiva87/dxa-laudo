@@ -4,6 +4,7 @@
 
 import { buildClinicalHistorySentence, fmtNum } from './reportClinic.js';
 import { buildFraxSummary } from '../clinical/fraxHelper.js';
+import { buildGarvanReportText, calculateGarvan } from '../clinical/garvanCalculator.js';
 
 export function buildPadiReportModel(state, derived) {
   const { activeScoreType, diagnosis, evolution, allAlerts } = derived;
@@ -151,6 +152,11 @@ export function buildPadiReportModel(state, derived) {
 
   if (state.reportOptions.includeFraxSummary) {
     blocks.push({ type: 'note', text: buildFraxSummary(state).plainText });
+  }
+
+  if (state.reportOptions.includeGarvan) {
+    const garvanRes = calculateGarvan(state);
+    blocks.push({ type: 'note', text: buildGarvanReportText(state, garvanRes) });
   }
 
   const selectedIds = new Set(state.reportOptions.includedAlertIds || []);
